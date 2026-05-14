@@ -235,7 +235,7 @@ def load_alpha_vector(
 
     elif method == "linear":
         linear_cfg = mapping_cfg.get("linear", {})
-        intercept = float(linear_cfg.get("intercept", 0.04))
+        intercept = float(linear_cfg.get("intercept", 0.0))
         slope = float(linear_cfg.get("slope", 0.11))
         score_min = float(linear_cfg.get("score_min", 0))
         score_max = float(linear_cfg.get("score_max", 100))

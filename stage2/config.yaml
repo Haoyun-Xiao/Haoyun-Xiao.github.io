@@ -57,6 +57,7 @@ covariance:
 optimization:
   risk_aversion: 3.0
   transaction_cost: 0.003
+  turnover_penalty_lambda: 0.003
   soft_penalties:
     factor_exposure:
       enabled: true

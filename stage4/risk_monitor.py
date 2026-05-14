@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-import numpy as np
 import pandas as pd
 
 from .interfaces import Alert, MonitorSnapshot
@@ -32,22 +31,26 @@ class RiskMonitor:
         if weights.empty:
             return alerts
 
-        anchor = portfolio_state.anchor_weights if portfolio_state.anchor_weights is not None else weights
-        diff = float((weights - anchor.reindex(weights.index).fillna(0.0)).abs().sum())
-        severity = "yellow" if diff > self.config.factor_deviation_sigma else "green"
-        if severity != "green":
-            alerts.append(
-                Alert(
-                    alert_type="style_drift",
-                    date=portfolio_state.date,
-                    entity_id="portfolio",
-                    severity=severity, 
-                    metric_value=float(diff),
-                    threshold=float(self.config.factor_deviation_sigma),
-                    message=f"组合权重漂移: {diff:.4f}",
-                    scope="portfolio",
+        if portfolio_state.factor_exposure is not None and portfolio_state.anchor_factor_exposure is not None:
+            current = portfolio_state.factor_exposure.fillna(0.0)
+            anchor = portfolio_state.anchor_factor_exposure.fillna(0.0)
+            all_factors = current.index.union(anchor.index)
+            current = current.reindex(all_factors).fillna(0.0)
+            anchor = anchor.reindex(all_factors).fillna(0.0)
+            diff = float((current - anchor).abs().max()) if len(all_factors) else 0.0
+            if diff > self.config.factor_deviation_sigma:
+                alerts.append(
+                    Alert(
+                        alert_type="style_drift",
+                        date=portfolio_state.date,
+                        entity_id="portfolio",
+                        severity="yellow",
+                        metric_value=float(diff),
+                        threshold=float(self.config.factor_deviation_sigma),
+                        message=f"风格暴露漂移超过阈值: {diff:.4f}",
+                        scope="portfolio",
+                    )
                 )
-            )
 
         if portfolio_state.industry_exposure is not None and portfolio_state.benchmark_industry_exposure is not None:
             current = portfolio_state.industry_exposure.fillna(0.0)

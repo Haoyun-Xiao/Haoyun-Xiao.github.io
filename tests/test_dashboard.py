@@ -52,6 +52,8 @@ def test_dashboard_parameter_schema_maps_only_whitelisted_values():
     assert set(params) == {"stage1", "stage2", "stage3", "stage4"}
     assert params["stage2"]["fund_pool"] == ["Fund A", "Fund B"]
     assert params["stage3"]["transaction_cost"] == 0.003
+    assert params["stage2"]["optimization"]["turnover_penalty_lambda"] == 0.003
+    assert "transaction_cost" not in params["stage2"]["optimization"]
     assert params["stage4"]["monitoring"]["max_consecutive_nav_gap_days"] == 5
 
 
@@ -62,6 +64,16 @@ def test_dashboard_orchestrator_loads_existing_results():
     assert result.status == "success"
     assert "stage1" in result.views
     assert "fund_analysis" in result.views
+
+
+def test_dashboard_orchestrator_marks_missing_outputs_as_idle(tmp_path):
+    registry = build_default_registry(tmp_path)
+    orchestrator = DashboardOrchestrator(tmp_path, registry)
+
+    result = orchestrator.load_existing({})
+
+    assert result.status == "idle"
+    assert "No complete existing output artifacts" in result.raw_logs
 
 
 def test_fund_nav_resolves_codes_with_and_without_of_suffix(tmp_path):

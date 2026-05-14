@@ -4,12 +4,13 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import yaml
+import cvxpy as cp
 
 STAGE2_SCRIPTS = Path(__file__).resolve().parents[1] / "stage2" / "scripts"
 if str(STAGE2_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(STAGE2_SCRIPTS))
 
-from stage2.scripts.step5_portfolio_optimization import _validate_hard_constraint_feasibility, relaxed_solve
+from stage2.scripts.step5_portfolio_optimization import _build_objective, _validate_hard_constraint_feasibility, relaxed_solve
 from stage3.backtest_engine import backtest_with_dynamic_weights
 from stage3.attribution_engine import (
     build_attribution_outputs,
@@ -238,7 +239,7 @@ def test_constraint_checker_uses_configured_weight_limits(monkeypatch):
     assert checker.config.max_turnover == 0.42
 
 
-def test_risk_monitor_detects_drift_against_anchor_weights():
+def test_risk_monitor_does_not_report_weight_drift_as_style_drift():
     state = PortfolioState(
         date=pd.Timestamp("2024-01-31"),
         weights=pd.Series({"A": 0.10, "B": 0.90}),
@@ -248,7 +249,23 @@ def test_risk_monitor_detects_drift_against_anchor_weights():
         anchor_weights=pd.Series({"A": 0.50, "B": 0.50}),
     )
     alerts = RiskMonitor().evaluate(state)
-    assert any(alert.alert_type == "style_drift" for alert in alerts)
+    assert not any(alert.alert_type == "style_drift" for alert in alerts)
+
+
+def test_risk_monitor_detects_factor_exposure_style_drift():
+    state = PortfolioState(
+        date=pd.Timestamp("2024-01-31"),
+        weights=pd.Series({"A": 0.50, "B": 0.50}),
+        nav=1.0,
+        fund_navs=pd.Series({"A": 1.0, "B": 1.0}),
+        last_rebalance_date=pd.Timestamp("2024-01-01"),
+        factor_exposure=pd.Series({"BETA": 0.80, "RSTR": 0.10}),
+        anchor_factor_exposure=pd.Series({"BETA": 0.40, "RSTR": 0.00}),
+    )
+
+    alerts = RiskMonitor().evaluate(state)
+
+    assert any(alert.alert_type == "style_drift" and alert.metric_value == 0.4 for alert in alerts)
 
 
 def test_event_detector_warns_when_nav_data_missing():
@@ -298,6 +315,22 @@ def test_constraint_checker_detects_factor_and_industry_breaches():
     types = {alert.alert_type for alert in alerts}
     assert "factor_deviation_breach" in types
     assert "industry_deviation_breach" in types
+
+
+def test_factor_deviation_threshold_is_single_factor_gap():
+    state = PortfolioState(
+        date=pd.Timestamp("2024-01-31"),
+        weights=pd.Series({"A": 0.50, "B": 0.50}),
+        nav=1.0,
+        fund_navs=pd.Series({"A": 1.0, "B": 1.0}),
+        last_rebalance_date=pd.Timestamp("2024-01-01"),
+        factor_exposure=pd.Series({"BETA": 0.20, "RSTR": 0.20, "LNCAP": 0.20, "GROWTH": 0.20}),
+        benchmark_factor_exposure=pd.Series({"BETA": 0.00, "RSTR": 0.00, "LNCAP": 0.00, "GROWTH": 0.00}),
+    )
+
+    alerts = ConstraintChecker().evaluate(state)
+
+    assert not any(alert.alert_type == "factor_deviation_breach" for alert in alerts)
 
 
 def test_industry_deviation_threshold_is_single_industry_gap():
@@ -421,6 +454,23 @@ def test_linear_alpha_mapping_has_no_positive_floor():
     cfg = yaml.safe_load((Path(__file__).resolve().parents[1] / "stage2" / "config.yaml").read_text(encoding="utf-8"))
 
     assert cfg["alpha_mapping"]["linear"]["intercept"] == 0.0
+
+
+def test_optimizer_turnover_penalty_is_separate_from_transaction_cost():
+    w = cp.Variable(2)
+    params = {
+        "E": np.array([1.0, 0.0]),
+        "covariance": np.zeros((2, 2)),
+        "risk_aversion": 0.0,
+        "w_prev": np.array([0.0, 1.0]),
+        "transaction_cost": 100.0,
+        "turnover_penalty_lambda": 0.0,
+    }
+    problem = cp.Problem(_build_objective(w, params), [cp.sum(w) == 1, w >= 0])
+
+    problem.solve()
+
+    assert w.value[0] > 0.99
 
 
 def test_industry_regression_monitor_detects_industry_drift():

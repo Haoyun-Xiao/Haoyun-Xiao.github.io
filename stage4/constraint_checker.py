@@ -73,8 +73,11 @@ class ConstraintChecker:
 
         if portfolio_state.factor_exposure is not None and portfolio_state.benchmark_factor_exposure is not None:
             current = portfolio_state.factor_exposure.fillna(0.0)
-            benchmark = portfolio_state.benchmark_factor_exposure.reindex(current.index).fillna(0.0)
-            factor_gap = float((current - benchmark).abs().sum())
+            benchmark = portfolio_state.benchmark_factor_exposure.fillna(0.0)
+            all_factors = current.index.union(benchmark.index)
+            current = current.reindex(all_factors).fillna(0.0)
+            benchmark = benchmark.reindex(all_factors).fillna(0.0)
+            factor_gap = float((current - benchmark).abs().max()) if len(all_factors) else 0.0
             if factor_gap > self.config.factor_deviation_sigma:
                 alerts.append(
                     Alert(

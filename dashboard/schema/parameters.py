@@ -90,6 +90,7 @@ def default_parameter_schema(fund_options: list[str]) -> list[DashboardParameter
         DashboardParameter("benchmark.index_code", "基准", "selectbox", "000300_SH", "stage2.benchmark.index_code", options=list(BENCHMARK_OPTIONS)),
         DashboardParameter("performance_dimensions.weights", "打分卡与权重", "scorecard_weights", DEFAULT_SCORECARD_WEIGHTS, "stage1.performance_dimensions.weights", options=list(SCORECARD_OPTIONS)),
         DashboardParameter("optimization.risk_aversion", "风险厌恶系数", "slider", 3.0, "stage2.optimization.risk_aversion", 0.0, 10.0, 0.25),
+        DashboardParameter("optimization.turnover_penalty_lambda", "换手惩罚强度", "slider", 0.003, "stage2.optimization.turnover_penalty_lambda", 0.0, 0.05, 0.001),
         DashboardParameter("transaction_cost", "交易成本", "slider", 0.003, "stage3.transaction_cost", 0.0, 0.05, 0.001),
         DashboardParameter("constraints", "约束条件", "constraints_config", DEFAULT_CONSTRAINTS_CONFIG, "stage2.constraints", options=list(CONSTRAINT_OPTIONS)),
         DashboardParameter("optimization.soft_penalties", "软惩罚", "penalties_config", DEFAULT_SOFT_PENALTIES_CONFIG, "stage2.optimization.soft_penalties", options=list(SOFT_PENALTY_OPTIONS)),
@@ -135,6 +136,4 @@ def build_stage_params(values: dict, schema: list[DashboardParameter]) -> dict:
         if stage not in params:
             continue
         set_nested_value(params[stage], ".".join(target_parts[1:]) if len(target_parts) > 1 else item.key, values[item.key])
-    if "transaction_cost" in values:
-        set_nested_value(params["stage2"], "optimization.transaction_cost", values["transaction_cost"])
     return params

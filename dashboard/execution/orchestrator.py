@@ -6,6 +6,8 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
+import pandas as pd
+
 from dashboard.adapters import AdapterRegistry
 from dashboard.execution.artifacts import ArtifactStore
 from dashboard.execution.backend import ExecutionBackend, FilePatchExecutionBackend
@@ -28,13 +30,14 @@ class DashboardOrchestrator:
             return latest
 
         started_at = datetime.now()
+        status, raw_logs = self._existing_output_status()
         result = DashboardRunResult(
             run_id="existing",
-            status="success",
+            status=status,
             started_at=started_at,
             finished_at=started_at,
             params_snapshot=params or {},
-            raw_logs="Loaded existing output artifacts.",
+            raw_logs=raw_logs,
             project_root=self.project_root,
         )
         result.views = self._load_all_views(result)
@@ -85,3 +88,23 @@ class DashboardOrchestrator:
             "artifacts": {key: str(path) for key, path in result.artifacts.items()},
         }
         path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    def _existing_output_status(self) -> tuple[str, str]:
+        stage3_outputs = self.project_root / "stage3" / "outputs"
+        failure_path = stage3_outputs / "optimization_failures.csv"
+        if failure_path.exists() and failure_path.stat().st_size > 0:
+            try:
+                failures = pd.read_csv(failure_path)
+                if not failures.empty:
+                    return "failed", "Existing output artifacts contain optimization failures."
+            except pd.errors.EmptyDataError:
+                pass
+
+        required = [
+            stage3_outputs / "nav.csv",
+            stage3_outputs / "weights_history.csv",
+            stage3_outputs / "metrics.csv",
+        ]
+        if not all(path.exists() and path.stat().st_size > 0 for path in required):
+            return "idle", "No complete existing output artifacts found. Run the pipeline first."
+        return "success", "Loaded existing output artifacts."

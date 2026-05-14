@@ -744,8 +744,8 @@ def _build_objective(w, params):
     构建马科维茨效用函数目标:
         maximize w^T E - lambda * w^T Sigma w - c * sum(|w - w_prev|)
 
-    若 params 中包含 w_prev 与 transaction_cost，则在目标函数中
-    扣除交易成本惩罚项（软性换手约束）。
+    若 params 中包含 w_prev 与 turnover_penalty_lambda，则在目标函数中
+    扣除换手惩罚项。真实交易成本由回测引擎扣除，不混入优化目标。
     """
     E = params["E"]
     Sigma = params["covariance"]
@@ -755,13 +755,13 @@ def _build_objective(w, params):
     if risk_aversion > 0:
         utility -= risk_aversion * cp.quad_form(w, Sigma)
 
-    # 交易成本惩罚项（软性约束）
+    # 换手惩罚项（软性约束），与回测真实交易成本分开。
     w_prev = params.get("w_prev")
-    tc = params.get("transaction_cost", 0.0)
-    if w_prev is not None and tc > 0:
+    turnover_penalty = float(params.get("turnover_penalty_lambda", 0.0))
+    if w_prev is not None and turnover_penalty > 0:
         w_prev_vec = np.asarray(w_prev, dtype=np.float64).flatten()
         if len(w_prev_vec) == w.shape[0]:
-            utility -= tc * cp.sum(cp.abs(w - w_prev_vec))
+            utility -= turnover_penalty * cp.sum(cp.abs(w - w_prev_vec))
 
     soft_penalties = params.get("soft_penalties", {}) or {}
 
@@ -1152,7 +1152,7 @@ def main(w_prev=None, as_of_date=None, save_output: bool = True, input_data: dic
 
     # ---- 构建 params 字典 ----
     risk_aversion = float(config.get("optimization", {}).get("risk_aversion", 1.0))
-    transaction_cost = float(config.get("optimization", {}).get("transaction_cost", 0.003))
+    turnover_penalty_lambda = float(config.get("optimization", {}).get("turnover_penalty_lambda", 0.0))
     params = {
         'fund_info': fund_info,
         'factor_exposure': factor_exposure,
@@ -1162,7 +1162,7 @@ def main(w_prev=None, as_of_date=None, save_output: bool = True, input_data: dic
         'E': E_annual,
         'risk_aversion': risk_aversion,
         'w_prev': w_prev,
-        'transaction_cost': transaction_cost,
+        'turnover_penalty_lambda': turnover_penalty_lambda,
         'soft_penalties': config.get("optimization", {}).get("soft_penalties", {}),
     }
 
