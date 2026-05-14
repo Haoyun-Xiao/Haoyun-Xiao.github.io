@@ -51,8 +51,11 @@ class RiskMonitor:
 
         if portfolio_state.industry_exposure is not None and portfolio_state.benchmark_industry_exposure is not None:
             current = portfolio_state.industry_exposure.fillna(0.0)
-            benchmark = portfolio_state.benchmark_industry_exposure.reindex(current.index).fillna(0.0)
-            industry_diff = float((current - benchmark).abs().sum())
+            benchmark = portfolio_state.benchmark_industry_exposure.fillna(0.0)
+            all_industries = current.index.union(benchmark.index)
+            current = current.reindex(all_industries).fillna(0.0)
+            benchmark = benchmark.reindex(all_industries).fillna(0.0)
+            industry_diff = float((current - benchmark).abs().max()) if len(all_industries) else 0.0
             if industry_diff > self.config.industry_deviation_pct:
                 alerts.append(
                     Alert(

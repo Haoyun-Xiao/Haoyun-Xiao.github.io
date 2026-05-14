@@ -117,6 +117,20 @@ def generate_rebalance_dates(start_date, end_date, freq="QE-JAN"):
     return sorted(set([d for d in rebalance_dates if pd.Timestamp(start_date) <= d <= pd.Timestamp(end_date)]))
 
 
+def _is_last_trading_day_of_week(date: pd.Timestamp, trade_dates: pd.DatetimeIndex) -> bool:
+    date = pd.Timestamp(date)
+    trade_dates = pd.DatetimeIndex(pd.to_datetime(trade_dates)).dropna().sort_values()
+    if date not in trade_dates:
+        return False
+    year, week, _ = date.isocalendar()
+    same_week = [
+        trade_date
+        for trade_date in trade_dates
+        if trade_date.isocalendar().year == year and trade_date.isocalendar().week == week
+    ]
+    return bool(same_week) and date == max(same_week)
+
+
 class StrategySimulator:
     def __init__(self, config: SimulationConfig):
         self.config = config
@@ -211,6 +225,7 @@ class StrategySimulator:
         alerts_log = []
         trigger_log = []
         weights_history_df = result.weights_history.fillna(0.0)
+        monitor_calendar = pd.DatetimeIndex(result.nav.index).sort_values()
         daily_monitor_log = []
         for _, row in weights_history_df.iterrows():
             date = pd.Timestamp(row["date"])
@@ -259,7 +274,7 @@ class StrategySimulator:
                 alerts.extend(self.constraint_checker.evaluate(state))
                 alerts.extend(self.event_detector.evaluate(state))
                 alerts.extend(self.high_frequency_monitor.daily_monitor(state))
-                if date.weekday() == 4:
+                if _is_last_trading_day_of_week(date, monitor_calendar):
                     alerts.extend(self.high_frequency_monitor.weekly_monitor(state, portfolio_returns=portfolio_returns.loc[:date], factor_returns=factor_returns.loc[:date] if factor_returns is not None else None))
                     alerts.extend(self.high_frequency_monitor.weekly_industry_monitor(state, portfolio_returns=portfolio_returns.loc[:date], industry_returns=industry_returns.loc[:date] if industry_returns is not None else None))
                 signal = self.rebalance_trigger.evaluate(date=date, alerts=alerts, rebalance_dates=rebalance_dates)

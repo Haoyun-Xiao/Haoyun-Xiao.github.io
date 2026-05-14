@@ -31,7 +31,7 @@ benchmark:
 alpha_mapping:
   method: linear
   linear:
-    intercept: 0.04
+    intercept: 0.0
     slope: 0.11
     score_min: 0
     score_max: 100

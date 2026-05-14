@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 
 import pandas as pd
+import yaml
 
 from .interfaces import Alert
 from .config_loader import load_stage4_config
@@ -22,9 +24,12 @@ class ConstraintChecker:
             self.config = config
         else:
             cfg = load_stage4_config().get('monitoring', {})
+            stage2_constraints = _load_stage2_constraints()
+            max_weight_cfg = stage2_constraints.get("max_weight", {})
+            turnover_cfg = stage2_constraints.get("turnover", {})
             self.config = ConstraintCheckerConfig(
-                max_weight=0.20,
-                max_turnover=0.30,
+                max_weight=float(cfg.get('max_weight', max_weight_cfg.get('max_weight', 0.20))),
+                max_turnover=float(cfg.get('max_turnover', turnover_cfg.get('max_turnover', 0.30))),
                 factor_deviation_sigma=cfg.get('factor_deviation_sigma', 0.30),
                 industry_deviation_pct=cfg.get('industry_deviation_pct', 0.03),
             )
@@ -86,8 +91,11 @@ class ConstraintChecker:
 
         if portfolio_state.industry_exposure is not None and portfolio_state.benchmark_industry_exposure is not None:
             current = portfolio_state.industry_exposure.fillna(0.0)
-            benchmark = portfolio_state.benchmark_industry_exposure.reindex(current.index).fillna(0.0)
-            industry_gap = float((current - benchmark).abs().sum())
+            benchmark = portfolio_state.benchmark_industry_exposure.fillna(0.0)
+            all_industries = current.index.union(benchmark.index)
+            current = current.reindex(all_industries).fillna(0.0)
+            benchmark = benchmark.reindex(all_industries).fillna(0.0)
+            industry_gap = float((current - benchmark).abs().max()) if len(all_industries) else 0.0
             if industry_gap > self.config.industry_deviation_pct:
                 alerts.append(
                     Alert(
@@ -102,3 +110,13 @@ class ConstraintChecker:
                     )
                 )
         return alerts
+
+
+def _load_stage2_constraints() -> dict:
+    config_path = Path(__file__).resolve().parents[1] / "stage2" / "config.yaml"
+    if not config_path.exists():
+        return {}
+    with config_path.open("r", encoding="utf-8") as file:
+        config = yaml.safe_load(file) or {}
+    constraints = config.get("constraints", {})
+    return constraints if isinstance(constraints, dict) else {}

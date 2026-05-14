@@ -3,6 +3,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import yaml
 
 STAGE2_SCRIPTS = Path(__file__).resolve().parents[1] / "stage2" / "scripts"
 if str(STAGE2_SCRIPTS) not in sys.path:
@@ -24,7 +25,7 @@ from stage4.constraint_checker import ConstraintChecker
 from stage4.event_detector import EventDetector
 from stage4.high_frequency_monitor import HighFrequencyMonitor
 from stage4.industry_regression import IndustryRegressionMonitor
-from stage4.rebalance_trigger import RebalanceTrigger
+from stage4.rebalance_trigger import RebalanceTrigger, RebalanceTriggerConfig
 from stage4.risk_monitor import RiskMonitor
 from stage4.rolling_regression import RollingRegressionMonitor
 from stage4.interfaces import Alert
@@ -225,6 +226,18 @@ def test_constraint_checker_uses_actual_drifted_weights():
     assert any(alert.alert_type == "max_weight_breach" for alert in alerts)
 
 
+def test_constraint_checker_uses_configured_weight_limits(monkeypatch):
+    monkeypatch.setattr(
+        "stage4.constraint_checker.load_stage4_config",
+        lambda: {"monitoring": {"max_weight": 0.35, "max_turnover": 0.42}},
+    )
+
+    checker = ConstraintChecker()
+
+    assert checker.config.max_weight == 0.35
+    assert checker.config.max_turnover == 0.42
+
+
 def test_risk_monitor_detects_drift_against_anchor_weights():
     state = PortfolioState(
         date=pd.Timestamp("2024-01-31"),
@@ -285,6 +298,25 @@ def test_constraint_checker_detects_factor_and_industry_breaches():
     types = {alert.alert_type for alert in alerts}
     assert "factor_deviation_breach" in types
     assert "industry_deviation_breach" in types
+
+
+def test_industry_deviation_threshold_is_single_industry_gap():
+    state = PortfolioState(
+        date=pd.Timestamp("2024-01-31"),
+        weights=pd.Series({"A": 0.50, "B": 0.50}),
+        nav=1.0,
+        fund_navs=pd.Series({"A": 1.0, "B": 1.0}),
+        last_rebalance_date=pd.Timestamp("2024-01-01"),
+        anchor_weights=pd.Series({"A": 0.50, "B": 0.50}),
+        industry_exposure=pd.Series({"ind_A": 0.34, "ind_B": 0.33, "ind_C": 0.33}),
+        benchmark_industry_exposure=pd.Series({"ind_A": 0.32, "ind_B": 0.34, "ind_C": 0.34}),
+    )
+
+    risk_alerts = RiskMonitor().evaluate(state)
+    constraint_alerts = ConstraintChecker().evaluate(state)
+
+    assert not any(alert.alert_type == "industry_deviation" for alert in risk_alerts)
+    assert not any(alert.alert_type == "industry_deviation_breach" for alert in constraint_alerts)
 
 
 def test_risk_monitor_detects_real_industry_deviation():
@@ -354,6 +386,41 @@ def test_stage4_yaml_config_is_loaded():
     assert detector.config.max_consecutive_nav_gap_days == 5
     risk_monitor = RiskMonitor()
     assert risk_monitor.config.industry_deviation_pct == 0.03
+
+
+def test_last_trading_day_of_week_handles_friday_holiday():
+    trade_dates = pd.DatetimeIndex(pd.to_datetime(["2024-01-01", "2024-01-02", "2024-01-03", "2024-01-04"]))
+
+    assert simulation_engine._is_last_trading_day_of_week(pd.Timestamp("2024-01-04"), trade_dates)
+    assert not simulation_engine._is_last_trading_day_of_week(pd.Timestamp("2024-01-03"), trade_dates)
+
+
+def test_yellow_alerts_escalate_after_configured_days():
+    trigger = RebalanceTrigger(config=RebalanceTriggerConfig(alert_escalation_days=2))
+    yellow_alert = Alert(
+        alert_type="daily_weight_drift",
+        date=pd.Timestamp("2024-01-02"),
+        entity_id="portfolio",
+        severity="yellow",
+        metric_value=0.06,
+        threshold=0.05,
+        message="yellow",
+        scope="portfolio",
+    )
+
+    first = trigger.evaluate(pd.Timestamp("2024-01-02"), [yellow_alert], [])
+    second = trigger.evaluate(pd.Timestamp("2024-01-03"), [yellow_alert], [])
+
+    assert first is not None and first.action == "record_only"
+    assert second is not None
+    assert second.severity == "critical"
+    assert second.action == "emergency_rebuild"
+
+
+def test_linear_alpha_mapping_has_no_positive_floor():
+    cfg = yaml.safe_load((Path(__file__).resolve().parents[1] / "stage2" / "config.yaml").read_text(encoding="utf-8"))
+
+    assert cfg["alpha_mapping"]["linear"]["intercept"] == 0.0
 
 
 def test_industry_regression_monitor_detects_industry_drift():
