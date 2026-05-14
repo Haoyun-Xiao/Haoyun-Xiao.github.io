@@ -1,0 +1,13 @@
+simulation:
+  mode: full
+  rebalance_frequency: quarterly
+  execution_timing: T1_open
+  emergency_rebuild_action: full_optimize
+
+costs:
+  transaction_cost: 0.003
+  cost_model: fixed
+
+outputs:
+  output_dir: outputs
+

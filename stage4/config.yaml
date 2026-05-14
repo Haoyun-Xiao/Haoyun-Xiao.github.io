@@ -1,0 +1,14 @@
+monitoring:
+  factor_deviation_sigma: 0.3
+  industry_deviation_pct: 0.03
+  max_consecutive_nav_gap_days: 5
+  alert_escalation_days: 3
+  daily_weight_drift_threshold: 0.05
+  weekly_factor_drift_threshold: 0.5
+  weekly_lookback_days: 252
+  daily_monitor_enabled: true
+  weekly_monitor_enabled: true
+
+triggers:
+  scheduled_frequency: quarterly
+  critical_severity: red

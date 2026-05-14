@@ -1,0 +1,109 @@
+# ============================================================
+# Stage 1: FOF 基金选拔车间 — 配置文件
+# 维度和参数均可按需增删，框架自动适配
+# ============================================================
+
+# ====== 基础路径 ======
+# 【组合配置2.0_第二阶段框架专属】改造：新增 CNE5 正版数据源
+paths:
+  data_root: "../Data"
+  pool_csv: "../组合配置重点基金数据库 - 基金配置池（2026年3月）.csv"  # GBK 编码
+  fund_list_xlsx: "../Data/基金列表.xlsx"
+  fund_nav_dir: "../Data/fund_nav"
+  fund_portfolio_dir: "../Data/fund_portfolio_v4"
+  # --- 因子数据源（新版使用 CNE5 正版） ---
+  cne5_dir: "../CNE5"                                               # 聚宽正版 CNE5 日频因子暴露
+  use_cne5: true                                                     # true=用CNE5正版, false=用旧factor_exposure
+  factor_exposure: "../Data/processed/factor_exposure.parquet"      # 旧版自建因子暴露（fallback）
+  factor_returns: "../Data/processed/cne5_factor_returns.parquet"   # Fama-MacBeth 反推的因子收益率
+  stock_daily: "../Data/processed/stock_daily.parquet"
+  risk_free_rate: "../Data/processed/risk_free_rate.parquet"
+  index_daily_dir: "../Data/index_daily"                            # 基准指数目录（可更换）
+  index_daily: "../Data/index_daily/000300_SH.csv"
+  fund_manager: "../Data/fund_manager.csv"
+
+# ====== 基准配置（可更换）======
+benchmark:
+  index_code: "000300_SH"       # 基准指数代码，对应 index_daily_dir/{code}.csv
+  index_name: "沪深300"         # 展示用名称
+  # 可选平替: "000906_SH" (中证800), "000905_SH" (中证500), "885001_WI" (偏股混合型)
+  # 注意: 更换基准后需确保 index_daily_dir 目录下存在对应文件
+
+# ====== 编码 ======
+encodings:
+  pool_csv: "gbk"
+  fund_list: "utf-8-sig"
+  fund_nav: "utf-8-sig"
+  fund_portfolio: "utf-8-sig"
+  fund_manager: "utf-8-sig"
+
+# ====== Step 3: 综合排名 ======
+ranking:
+  within_category: true
+  override_max_pct: 0.15
+  min_peer_count: 3
+  low_confidence_threshold: 5  # 同类基金少于N只时打标"低信度"
+
+# ====== Step 0: 基金池 CSV 列映射 ======
+step0:
+  pool_csv_columns:
+    fund_name_idx: 3          # 基金名称列索引 (0-based)
+    category_idx: 1           # 投资风格标签列索引
+    manager_idx: 2            # 基金经理列索引
+
+# ====== Step 1: 穿透持仓参数 ======
+step1:
+  # 六期报告独立开关（可单独禁用任意一期）
+  enabled_reports:
+    q1_quarterly: true      # 3/31, 仅前十大 → 模拟补全
+    q2_quarterly: true      # 6/30, 仅前十大 → 模拟补全
+    semi_annual: true       # 6/30, 完整持仓
+    q3_quarterly: true      # 9/30, 仅前十大 → 模拟补全
+    q4_quarterly: true      # 12/31, 仅前十大 → 模拟补全
+    annual: true            # 12/31, 完整持仓
+  # 季报模拟补全参数
+  quarterly_simulation:
+    method: "prior_scale"           # prior_scale（按先验持仓缩放）
+    min_top10_weight_pct: 15.0      # 前十大合计占比低于此值则跳过该季报
+  # 因子画像参数
+  max_lookback_years: 10
+  date_tolerance_days: 3
+  cne5_factors:
+    - BETA
+    - RSTR
+    - LNCAP
+    - EARNYILD
+    - GROWTH
+    - LEVERAGE
+    - LIQUIDITY
+    - RESVOL
+    - BTOP
+    - NLSIZE
+
+# ====== 业绩四维度打分卡（performance mode）======
+performance_dimensions:
+  lookback_years: 3
+  score_range: [0, 100]
+  # 各维度权重（用于 composite_score 合成）
+  weights:
+    excess_return: 0.25
+    absolute_return: 0.0
+    win_rate: 0.25
+    absolute_win_rate: 0.0
+    ulcer_index: 0.25
+    downside_capture: 0.25
+
+# ===== [feat-alpha-signals] Alpha信号因子配置 =====
+# CNE5之外的因子，用于穿透持仓评估alpha可持续性
+# 不参与打分，仅用于理解和呈现
+alpha_signals:
+  output_path: "processed/alpha_signals.parquet"
+  factors:
+    - accruals           # 应计利润 (Sloan 1996): 低=盈利有现金支撑
+    - op_profitability   # 营业利润率 (Novy-Marx 2013): 高=竞争优势
+    - asset_growth       # 资产增长率 (Cooper 2008): 低=管理层有纪律
+    - sue                # 盈利惊喜 (Bernard & Thomas 1989): 高=持续超预期
+    - coverage           # 分析师覆盖度 (Hong & Lim 2002): 低=被忽视
+  exposure:
+    time_weight_half_life: 12   # 长期暴露的指数衰减半衰期（月）
+    max_years: 2                # 长期暴露的最大回溯年数

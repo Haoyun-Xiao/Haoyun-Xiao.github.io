@@ -1,0 +1,31 @@
+# 忽略整个数据文件夹
+Data/
+CNE5/
+
+# Python/runtime cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Dashboard runtime artifacts
+dashboard/cache/
+dashboard/runs/
+dashboard/run_artifacts/
+
+# Stage runtime outputs
+stage1/outputs/
+stage2/outputs/
+stage3/outputs/
+stage4/outputs/
+
+# Local logs
+*.log
+*_log.txt
+
+# Local scratch / agent planning artifacts
+_*.txt
+plans/
+.worktrees/
+
+# Local archives
+*.zip

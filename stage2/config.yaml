@@ -1,0 +1,133 @@
+paths:
+  data_root: ../Data
+  stage1_outputs: ../stage1/outputs
+  cne5_dir: ../CNE5
+  index_weight_dir: ../Data/index_weight
+  fund_nav_dir: ../Data/fund_nav
+  index_daily_dir: ../Data/index_daily
+  sw_daily_dir: ../Data/sw_daily
+  processed_dir: ../Data/processed
+  cne5_factor_returns: ../Data/processed/cne5_factor_returns.parquet
+encodings:
+  fund_nav: utf-8-sig
+  index_daily: utf-8-sig
+fund_pool:
+- 中泰星元价值优选A
+- 交银趋势混合A
+- 大成高鑫A
+- 招商量化精选A
+- 东方红京东大数据混合A
+- 华商上游产业A
+- 易方达瑞享I
+auto_fund_pool:
+  enabled: false
+  mode: by_tag
+  top_n_per_tag: 2
+  min_composite_score: 30.0
+  max_total_funds: 12
+benchmark:
+  index_code: 000300_SH
+  index_name: 沪深300
+alpha_mapping:
+  method: linear
+  linear:
+    intercept: 0.04
+    slope: 0.11
+    score_min: 0
+    score_max: 100
+  top_pct: 0.25
+  top_alpha: 0.03
+  mid_alpha: 0.015
+  bottom_alpha: 0.0
+  zscore:
+    sigma_scale: 1.0
+    min_alpha: 0.0
+    max_alpha: 0.03
+  privilege_tag_detection:
+    enabled: false
+    sub_dimensions:
+    - stock_selection_raw
+    - hidden_trading_raw
+    extreme_threshold: 95.0
+    privilege_alpha: 0.05
+covariance:
+  frequency: weekly
+  lookback_years: 2
+  shrinkage: ledoit_wolf
+optimization:
+  risk_aversion: 3.0
+  transaction_cost: 0.003
+  soft_penalties:
+    factor_exposure:
+      enabled: true
+      lambda: 0.01
+      target: 0.0
+      factors:
+      - BETA
+      - RSTR
+      - LNCAP
+      - EARNYILD
+      - GROWTH
+      - LEVERAGE
+      - LIQUIDITY
+      - RESVOL
+      - BTOP
+      - NLSIZE
+    industry_hhi:
+      enabled: true
+      lambda: 0.02
+    max_industry:
+      enabled: false
+      lambda: 0.02
+      target: 0.25
+constraints:
+  fully_invested: true
+  no_short: true
+  max_weight:
+    enabled: true
+    max_weight: 0.2
+  min_weight:
+    enabled: true
+    min_weight: 0.02
+  max_volatility:
+    enabled: true
+    max_volatility: 0.18
+  absolute_factor_exposure:
+    enabled: true
+    max_abs_exposure: 1.5
+    factors:
+    - BETA
+    - RSTR
+    - LNCAP
+    - EARNYILD
+    - GROWTH
+    - LEVERAGE
+    - LIQUIDITY
+    - RESVOL
+    - BTOP
+    - NLSIZE
+  industry_concentration:
+    enabled: true
+    max_industry_weight: 0.35
+    max_top3_weight: 0.7
+    max_hhi: 0.25
+  factor_deviation:
+    enabled: false
+    threshold_sigma: 0.3
+    factors:
+    - size
+    - beta
+    - momentum
+    - book_to_price_ratio
+    - earnings_yield
+    - growth
+  industry_deviation:
+    enabled: false
+    threshold_pct: 0.03
+  turnover:
+    enabled: false
+    max_turnover: 0.3
+  threshold_relaxation:
+    enabled: true
+    relax_factor: 1.5
+    max_steps: 3
