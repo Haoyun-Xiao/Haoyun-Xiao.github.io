@@ -1,0 +1,92 @@
+{
+  "generated_at": "2026-05-18T13:57:39",
+  "source": "parameter_case_results\\full_20260517_1",
+  "modules": [
+    {
+      "id": "backtest",
+      "title": "组合回测"
+    },
+    {
+      "id": "fund_research",
+      "title": "基金研究"
+    },
+    {
+      "id": "portfolio_overview",
+      "title": "组合总览"
+    },
+    {
+      "id": "portfolio_construction",
+      "title": "组合构建"
+    },
+    {
+      "id": "risk_exposure",
+      "title": "风险暴露"
+    },
+    {
+      "id": "return_attribution",
+      "title": "收益归因"
+    },
+    {
+      "id": "post_system",
+      "title": "投后与系统"
+    }
+  ],
+  "cases": [
+    {
+      "run_id": "20260518_114506_58b98aea",
+      "original_run_id": "20260517_172138_dd2614b3",
+      "case_type": "稳健底仓型",
+      "scorecard_template": "stable_drawdown",
+      "constraint_template": "loose",
+      "file": "data/cases/20260518_114506_58b98aea.json",
+      "metrics": {
+        "annualized_return": 0.1192,
+        "max_drawdown": -0.1606,
+        "sharpe_ratio": 0.7295,
+        "calmar_ratio": 0.742
+      }
+    },
+    {
+      "run_id": "20260518_115312_ba0bd25f",
+      "original_run_id": "20260517_173952_f908ef57",
+      "case_type": "均衡配置型",
+      "scorecard_template": "balanced_abs",
+      "constraint_template": "loose",
+      "file": "data/cases/20260518_115312_ba0bd25f.json",
+      "metrics": {
+        "annualized_return": 0.1131,
+        "max_drawdown": -0.1732,
+        "sharpe_ratio": 0.6412,
+        "calmar_ratio": 0.6531
+      }
+    },
+    {
+      "run_id": "20260518_115638_b3bea0bb",
+      "original_run_id": "20260517_172331_8fe300c7",
+      "case_type": "进攻增强型",
+      "scorecard_template": "aggressive_return",
+      "constraint_template": "loose",
+      "file": "data/cases/20260518_115638_b3bea0bb.json",
+      "metrics": {
+        "annualized_return": 0.1154,
+        "max_drawdown": -0.2252,
+        "sharpe_ratio": 0.5746,
+        "calmar_ratio": 0.5127
+      }
+    },
+    {
+      "run_id": "20260518_120007_b059c4b6",
+      "original_run_id": "20260517_173025_25efbe17",
+      "case_type": "分散约束型",
+      "scorecard_template": "quality_persistence",
+      "constraint_template": "balanced",
+      "file": "data/cases/20260518_120007_b059c4b6.json",
+      "metrics": {
+        "annualized_return": 0.1333,
+        "max_drawdown": -0.1861,
+        "sharpe_ratio": 0.7476,
+        "calmar_ratio": 0.7163
+      }
+    }
+  ]
+}
